@@ -1,0 +1,31 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get hook library
+        run: |
+          curl -fL -o And64InlineHook.cpp https://raw.githubusercontent.com/Rprop/And64InlineHook/HEAD/And64InlineHook.cpp
+          curl -fL -o And64InlineHook.hpp https://raw.githubusercontent.com/Rprop/And64InlineHook/HEAD/And64InlineHook.hpp
+      - name: Build native lib
+        run: $ANDROID_NDK_HOME/ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk NDK_APPLICATION_MK=./Application.mk
+      - name: Build dex
+        run: |
+          ANDROID_JAR=$(ls -d $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
+          D8=$(ls -d $ANDROID_HOME/build-tools/*/d8 | sort -V | tail -1)
+          mkdir -p out/classes
+          javac -source 8 -target 8 -cp $ANDROID_JAR -d out/classes Menu.java
+          $D8 --min-api 21 --lib $ANDROID_JAR --output out $(find out/classes -name '*.class')
+      - name: Collect
+        run: |
+          mkdir -p result
+          cp libs/arm64-v8a/libplsmod.so result/
+          cp out/classes.dex result/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plsmod-files
+          path: result/
